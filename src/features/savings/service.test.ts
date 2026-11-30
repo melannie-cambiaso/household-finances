@@ -119,7 +119,7 @@ describe("savings service", { skip: !url }, () => {
   ) {
     await db
       .insert(schema.transfers)
-      .values({ householdId: seed.householdId, fromAccountId, toAccountId, amount, madeOn, kind });
+      .values({ householdId: seed.householdId, fromAccountId, toAccountId, amount, madeOn, budgetMonth: `${madeOn.slice(0, 7)}-01`, kind });
   }
 
   async function accountRow(id: string) {

@@ -332,6 +332,9 @@ export const transfers = pgTable(
       .references(() => accounts.id),
     amount: integer("amount").notNull(),
     madeOn: date("made_on", { mode: "string" }).notNull(),
+    // Month the transfer counts toward (first day of the month). Separate from
+    // the date, so money paid in one month can belong to another one.
+    budgetMonth: date("budget_month", { mode: "string" }).notNull(),
     kind: transferKind("kind").notNull(),
     // Set when the transfer is a contribution to a savings goal. The rule that
     // it must land in a savings account is enforced by the service: a check

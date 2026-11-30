@@ -33,6 +33,7 @@ const FIELDS: TransferField[] = [
   "toAccountId",
   "amount",
   "madeOn",
+  "budgetMonth",
   "kind",
   "goalId",
 ];
@@ -48,6 +49,7 @@ function emptyValues(): TransferFormValues {
     toAccountId: "",
     amount: "",
     madeOn: "",
+    budgetMonth: "",
     kind: "",
     goalId: "",
   };

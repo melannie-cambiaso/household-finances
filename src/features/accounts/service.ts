@@ -1,9 +1,8 @@
-import { and, asc, eq, gte, lt, ne, sql } from "drizzle-orm";
+import { and, asc, eq, ne, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import * as schema from "../../db/schema.ts";
-import { shiftMonth } from "../../shared/dates.ts";
 import { accountNet, type AccountFlows } from "./rules.ts";
 
 // Takes the database as a parameter so it can be tested against a throwaway
@@ -19,18 +18,15 @@ export type AccountNet = AccountFlows & {
 
 /**
  * The net of each non-savings account of the household over the calendar month starting on
- * `month` (first day of the month). Incomes and expenses count toward the budget
- * month they were recorded with, wherever their date falls; transfers have no budget
- * month, so they count by the day they were made. Derived on every call; nothing is
- * stored.
+ * `month` (first day of the month). Incomes, expenses and transfers count toward
+ * the budget month they were recorded with, wherever their date falls. Derived on
+ * every call; nothing is stored.
  */
 export async function getAccountNets(
   db: Db,
   householdId: string,
   month: string,
 ): Promise<AccountNet[]> {
-  const next = shiftMonth(month, 1);
-
   const accounts = await db
     .select({
       id: schema.accounts.id,
@@ -77,8 +73,7 @@ export async function getAccountNets(
   );
   const inMonth = and(
     eq(schema.transfers.householdId, householdId),
-    gte(schema.transfers.madeOn, month),
-    lt(schema.transfers.madeOn, next),
+    eq(schema.transfers.budgetMonth, month),
   );
   const transfersIn = sums(
     await db

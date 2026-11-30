@@ -45,7 +45,13 @@ export function validateOpeningBalance(
 export type MovementKind = "expense" | "income" | "transfer_in" | "transfer_out";
 
 export type Movement = {
+  /** The day the money moved. */
   date: string;
+  /**
+   * First day of the month the movement counts toward. Usually the month of
+   * `date`, but a transfer can be booked into the month it belongs to.
+   */
+  month: string;
   /** Signed: positive adds to savings, negative takes from it. */
   amount: number;
   label: string;
@@ -68,9 +74,11 @@ export type MonthStatement = {
 
 /**
  * The balance and movements of one calendar month. `month` is a first-of-month
- * date. The opening amount is what there was at the start of the opening day,
- * so movements dated before that day are ignored and the ones on that day
- * count. Movements on the same day keep the order they were given in.
+ * date. A movement counts toward its own `month`, not the month of its date, so
+ * a transfer can be booked into the month it belongs to. The opening amount is
+ * what there was at the start of the opening day, so movements dated before
+ * that day are ignored and the ones on that day count. Movements on the same
+ * day keep the order they were given in.
  */
 export function monthStatement(
   opening: OpeningBalance,
@@ -85,27 +93,31 @@ export function monthStatement(
   }
 
   // Array.prototype.sort is stable, so equal dates keep their given order.
-  const counted = movements
-    .filter((m) => m.date >= opening.on && m.date < nextMonthStart)
-    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const byDate = (a: Movement, b: Movement) =>
+    a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
+  const counted = movements.filter(
+    (m) => m.date >= opening.on && m.month < nextMonthStart,
+  );
+  // A movement is attributed to its own month, so one booked to an earlier
+  // month belongs to the starting balance even when its day is later than a
+  // day of this month. Splitting before sorting is what keeps the balance
+  // adding up: start balance plus the rows is always the closing balance.
+  const earlier = counted.filter((m) => m.month < monthStart).sort(byDate);
+  const inMonth = counted.filter((m) => m.month >= monthStart).sort(byDate);
 
   let balance = opening.amount;
-  let startBalance: number | null = null;
-  const inMonth: StatementRow[] = [];
+  for (const m of earlier) balance += m.amount;
 
-  for (const m of counted) {
-    if (m.date < monthStart) {
-      balance += m.amount;
-      continue;
-    }
-    if (startBalance === null && monthStart >= opening.on) startBalance = balance;
-    balance += m.amount;
-    inMonth.push({ ...m, balance });
-  }
   // A month with no movements still has a starting balance.
-  if (startBalance === null && monthStart >= opening.on) startBalance = balance;
+  const startBalance = monthStart >= opening.on ? balance : null;
 
-  return { startBalance, endBalance: balance, rows: inMonth.reverse() };
+  const rows: StatementRow[] = [];
+  for (const m of inMonth) {
+    balance += m.amount;
+    rows.push({ ...m, balance });
+  }
+
+  return { startBalance, endBalance: balance, rows: rows.reverse() };
 }
 
 /**

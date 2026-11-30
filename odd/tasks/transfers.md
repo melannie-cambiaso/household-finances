@@ -20,7 +20,7 @@ Branch: `feat/transfers`
 
 ## Design decisions (mine, not the user's; change them if you disagree)
 
-- The month list uses the calendar month of `made_on`: transfers have no budget month and no author column.
+- The month list uses the transfer's own `budget_month`, not the calendar month of `made_on`. Superseded in `odd/tasks/savings-transfers-month.md`: a transfer now chooses the month it counts toward, and every monthly surface reads that. There is still no author column.
 - A `repayment` must go into a savings account. The model says only those reduce the debt (S3); accepting a repayment anywhere else would be a silent no-op, so it is refused with a clear message.
 - Source and destination accounts must belong to the household and be different (S7), with friendly errors before the database check.
 - The debt can be negative when more was repaid than spent from savings; it is reported as is and shown only when above zero (S3).

@@ -136,11 +136,14 @@ For `per_friday`, the planned amount of a month is `default_amount * fridays_in_
 | from_account_id | uuid FK | |
 | to_account_id | uuid FK | |
 | amount | integer | |
-| made_on | date | |
+| made_on | date | The day the money moved |
+| budget_month | date | First day of the month the transfer counts toward. Chosen by whoever records it, so it can differ from `made_on` |
 | kind | enum | `repayment` / `funding` / `other` |
 | goal_id | uuid FK null | Set when the transfer contributes to a savings goal |
 
 A `funding` transfer (Salary → Utilities) moves money between accounts; it is **not an expense**, so it never counts against the budget. The actual utility bills are recorded as expenses paid from the Utilities account.
+
+`made_on` is when the money moved; `budget_month` is where it belongs. Every monthly surface (the month list on `/transfers`, the savings statement, the savings net effect) uses `budget_month`, so a transfer paid on the last day of a month can belong to the next one. The form defaults it to the month of the date.
 
 Only `repayment` transfers into a `savings` account reduce the debt. The debt is always visible in the UI whenever it is above zero.
 
@@ -166,11 +169,14 @@ Month progress, per item:    planned (budget_lines) vs sum(expenses.amount) for 
 Month progress, per category: sum over its items
 Income progress:             planned income lines vs sum(incomes.amount) for that budget_month
 Account balance:             sum(incomes) - sum(expenses) +/- transfers, per account
-Account net (month):         incomes in + transfers in - transfers out - expenses, per account; incomes and
-                             expenses by budget_month, transfers by made_on (no opening balance needed);
+Account net (month):         incomes in + transfers in - transfers out - expenses, per account; incomes,
+                             expenses and transfers by budget_month (no opening balance needed);
                              Salary and Utilities only, Savings has its own page
 Savings balance:             opening_balance + incomes in + transfers in - transfers out - expenses,
                              all dated from opening_balance_on on and up to today, per savings account
+Savings statement (month):   start balance + that month's movements, where a movement counts toward
+                             its budget_month (transfers choose it) or the month of its date
+                             (incomes, expenses); the opening day still bounds the movements counted
 
 Expected reimbursement:      expense.amount * expense.reimbursement_pct / 100
 Pending reimbursement:       expected - sum(incomes.amount WHERE related_expense_id = expense.id)

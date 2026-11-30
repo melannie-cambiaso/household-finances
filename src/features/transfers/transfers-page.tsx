@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { db } from "@/db";
 import { listAccounts } from "@/features/accounts/service";
 import { formatClp } from "@/shared/money";
-import { formatMonthLabel, parseMonthParam, shiftMonth, todayIn } from "@/shared/dates";
+import { formatMonthLabel, firstOfMonth, parseMonthParam, shiftMonth, todayIn } from "@/shared/dates";
 import { getSavingsDebt, listTransfers } from "@/features/transfers/service";
 import { listGoalsWithProgress } from "@/features/savings-goals/service";
 import { debtStanding, transferKindLabel } from "@/features/transfers/rules";
@@ -173,6 +173,8 @@ async function TransfersContent({
                     </p>
                     <p className="text-sm text-muted">
                       {transfer.madeOn} · {transferKindLabel(transfer.kind)}
+                      {transfer.budgetMonth !== firstOfMonth(transfer.madeOn) &&
+                        ` · counts toward ${formatMonthLabel(transfer.budgetMonth)}`}
                       {transfer.goalName !== null &&
                         ` · goal: ${transfer.goalName}`}
                     </p>
@@ -198,6 +200,7 @@ async function TransfersContent({
                               toAccountId: transfer.toAccountId,
                               amount: String(transfer.amount),
                               madeOn: transfer.madeOn,
+                              budgetMonth: transfer.budgetMonth.slice(0, 7),
                               kind: transfer.kind,
                               goalId: transfer.goalId ?? "",
                             },

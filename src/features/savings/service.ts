@@ -3,6 +3,7 @@ import { alias } from "drizzle-orm/pg-core";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 
 import * as schema from "../../db/schema.ts";
+import { firstOfMonth } from "../../shared/dates.ts";
 import {
   currentBalance,
   monthStatement,
@@ -85,6 +86,8 @@ async function loadMovements(
   const transfers = await db
     .select({
       date: schema.transfers.madeOn,
+      // The month the transfer counts toward, which it chooses itself.
+      month: schema.transfers.budgetMonth,
       amount: schema.transfers.amount,
       toAccountId: schema.transfers.toAccountId,
       fromName: from.name,
@@ -129,17 +132,19 @@ async function loadMovements(
   const movements: Movement[] = [
     ...incomes.map((r): Movement => ({
       date: r.date,
+      month: firstOfMonth(r.date),
       amount: r.amount,
       label: r.source,
       kind: "income",
     })),
     ...transfers.map((r): Movement =>
       r.toAccountId === accountId
-        ? { date: r.date, amount: r.amount, label: `From ${r.fromName}`, kind: "transfer_in" }
-        : { date: r.date, amount: -r.amount, label: `To ${r.toName}`, kind: "transfer_out" },
+        ? { date: r.date, month: r.month, amount: r.amount, label: `From ${r.fromName}`, kind: "transfer_in" }
+        : { date: r.date, month: r.month, amount: -r.amount, label: `To ${r.toName}`, kind: "transfer_out" },
     ),
     ...expenses.map((r): Movement => ({
       date: r.date,
+      month: firstOfMonth(r.date),
       amount: -r.amount,
       label: `${r.item} (${r.category})${r.description ? ` · ${r.description}` : ""}`,
       kind: "expense",
