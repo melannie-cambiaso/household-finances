@@ -75,9 +75,19 @@ el invariante con tres casos adversariales.
 L6 — Checks ejecutados por el agente: `npm test` 153/153 (la suite pura; las de
 DB se saltan sin `TEST_DATABASE_URL`), `npm run lint` limpio, `npx tsc --noEmit`
 reporta solo el error previo `src/app/layout.tsx LayoutProps` (no existe `.next`,
-ese tipo lo genera el build). No hay `DATABASE_URL` en este entorno, así que ni
-la migración ni las suites de integración se pudieron ejecutar: quedan como
+ese tipo lo genera el build). En ese momento no había `DATABASE_URL`, así que ni
+la migración ni las suites de integración se pudieron ejecutar: quedaban como
 pendiente explícito, no como aprobadas.
+
+L7 — Migración aplicada después, cuando el usuario puso `DATABASE_URL` en `.env`:
+`drizzle.config.ts:6-8` carga `.env` por su cuenta, así que `npm run db:migrate`
+corrió desde el entorno del agente y devolvió "migrations applied successfully".
+La 0005 está aplicada en la base real. Las suites de integración siguen
+necesitando `TEST_DATABASE_URL` en el entorno del proceso: `npm test` no carga
+archivos `.env` y `scripts/test-db.mjs` pregunta por consola, así que no hay ruta
+no interactiva. Además ningún test crea tablas, así que la base de test tiene que
+venir ya migrada; el camino usado antes en este repo fue una branch de Neon de la
+principal.
 - Nombre de columna `budget_month`, igual que `expenses`/`incomes`, con el mismo
   comentario de "month it counts toward".
 - `Movement` de savings gana un campo `month`; para incomes y expenses vale
