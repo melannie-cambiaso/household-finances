@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useState } from "react";
 
 import { TRANSFER_KINDS, transferKindLabel, type TransferKind } from "@/features/transfers/rules";
+import { firstOfMonth } from "@/shared/dates";
 
 import {
   createTransferAction,
@@ -60,6 +61,14 @@ export function TransferForm({
     values?.goalId ?? transfer?.values.goalId ?? presetGoalId ?? "";
   const kind = values?.kind ?? transfer?.values.kind ?? presetKind ?? "";
   const toOptions = toAccounts ?? accounts;
+
+  // The month starts on the month of the date and follows it until the user
+  // picks one, so the usual case needs no work. A stored month is a choice
+  // already made, so editing the date of a saved transfer leaves it alone.
+  const [month, setMonth] = useState(
+    values?.budgetMonth || firstOfMonth(values?.madeOn || today).slice(0, 7),
+  );
+  const [monthPicked, setMonthPicked] = useState(Boolean(values?.budgetMonth));
 
   const accountSelect = (
     name: "fromAccountId" | "toAccountId",
@@ -148,9 +157,29 @@ export function TransferForm({
           type="date"
           required
           defaultValue={values?.madeOn || today}
+          onChange={(event) => {
+            const picked = event.target.value;
+            if (!monthPicked && picked) setMonth(firstOfMonth(picked).slice(0, 7));
+          }}
           className={inputClass}
         />
         {errors.madeOn && <FieldError message={errors.madeOn} />}
+      </label>
+
+      <label className="grid gap-1">
+        <span className="text-muted">Month it counts toward</span>
+        <input
+          name="budgetMonth"
+          type="month"
+          required
+          value={month}
+          onChange={(event) => {
+            setMonth(event.target.value);
+            setMonthPicked(true);
+          }}
+          className={inputClass}
+        />
+        {errors.budgetMonth && <FieldError message={errors.budgetMonth} />}
       </label>
 
       <label className="grid gap-1">

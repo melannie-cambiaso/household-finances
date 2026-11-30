@@ -16,6 +16,7 @@ const valid = {
   toAccountId: SAVINGS,
   amount: "150.000",
   madeOn: "2026-10-23",
+  budgetMonth: "2026-10",
   kind: "repayment",
   goalId: "",
 };
@@ -29,10 +30,39 @@ describe("validateTransferInput", () => {
         toAccountId: SAVINGS,
         amount: 150000,
         madeOn: "2026-10-23",
+        budgetMonth: "2026-10-01",
         kind: "repayment",
         goalId: null,
       },
     });
+  });
+
+  it("turns the chosen month into the first day of that month", () => {
+    const result = validateTransferInput({ ...valid, budgetMonth: " 2026-12 " });
+    assert.equal(result.ok, true);
+    if (result.ok) assert.equal(result.value.budgetMonth, "2026-12-01");
+  });
+
+  it("refuses a month that is not a month", () => {
+    const result = validateTransferInput({ ...valid, budgetMonth: "2026-13" });
+    assert.equal(result.ok, false);
+    if (!result.ok) {
+      assert.deepEqual(Object.keys(result.errors), ["budgetMonth"]);
+    }
+  });
+
+  it("keeps the date and the month it counts toward apart", () => {
+    // Paid on 31 October, booked to November.
+    const result = validateTransferInput({
+      ...valid,
+      madeOn: "2026-10-31",
+      budgetMonth: "2026-11",
+    });
+    assert.equal(result.ok, true);
+    if (result.ok) {
+      assert.equal(result.value.madeOn, "2026-10-31");
+      assert.equal(result.value.budgetMonth, "2026-11-01");
+    }
   });
 
   it("keeps a goal id when one is sent", () => {
@@ -91,6 +121,7 @@ describe("validateTransferInput", () => {
       toAccountId: "",
       amount: "12,5",
       madeOn: "2026-02-30",
+      budgetMonth: "",
       kind: "gift",
       goalId: "zzz",
     });
@@ -98,6 +129,7 @@ describe("validateTransferInput", () => {
     if (!result.ok) {
       assert.deepEqual(Object.keys(result.errors).sort(), [
         "amount",
+        "budgetMonth",
         "fromAccountId",
         "goalId",
         "kind",

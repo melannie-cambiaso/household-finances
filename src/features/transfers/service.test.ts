@@ -57,6 +57,7 @@ describe("transfer service", { skip: !url }, () => {
     toAccountId: seed.utilitiesId,
     amount: 200_000,
     madeOn: "2026-10-05",
+    budgetMonth: "2026-10-01",
     kind: "funding",
     goalId: null,
   });
@@ -78,7 +79,12 @@ describe("transfer service", { skip: !url }, () => {
   }
 
   async function make(seed: Seed, overrides: Partial<ReturnType<typeof funding>> = {}) {
-    const result = await createTransfer(db, seed.householdId, { ...funding(seed), ...overrides });
+    const input = { ...funding(seed), ...overrides };
+    // Like the form: the month follows the date unless the test chooses one.
+    if (overrides.budgetMonth === undefined) {
+      input.budgetMonth = `${input.madeOn.slice(0, 7)}-01`;
+    }
+    const result = await createTransfer(db, seed.householdId, input);
     assert.equal(result.ok, true);
     return result.ok ? result.id : "";
   }
@@ -225,6 +231,7 @@ describe("transfer service", { skip: !url }, () => {
       toAccountId: seed.salaryId,
       amount: 5_000,
       madeOn: "2026-11-02",
+      budgetMonth: "2026-11-01",
       kind: "other",
       goalId: null,
     });
@@ -296,13 +303,14 @@ describe("transfer service", { skip: !url }, () => {
     assert.ok(await getTransfer(db, victim.householdId, foreign), "the victim's transfer survives");
   });
 
-  it("lists the transfers of a calendar month, newest first, with account names", async () => {
+  it("lists the transfers that count toward a month, newest first, with account names", async () => {
     const seed = await seedHousehold("list");
     const other = await seedHousehold("list-other");
-    await make(seed, { madeOn: "2026-09-30" }); // the day before: excluded
+    await make(seed, { madeOn: "2026-09-30", budgetMonth: "2026-09-01" }); // other month: excluded
     const first = await make(seed, { madeOn: "2026-10-01", amount: 1 }); // first day: included
     const last = await make(seed, { madeOn: "2026-10-31", amount: 2 }); // last day: included
-    await make(seed, { madeOn: "2026-11-01" }); // the day after: excluded
+    // Paid on the last day of October but booked to November: it belongs there.
+    const late = await make(seed, { madeOn: "2026-10-31", budgetMonth: "2026-11-01", amount: 3 });
     await make(other, { madeOn: "2026-10-15" }); // another household: excluded
 
     const rows = await listTransfers(db, seed.householdId, "2026-10-01");
@@ -313,6 +321,15 @@ describe("transfer service", { skip: !url }, () => {
     assert.equal(rows[0].fromName, "Salary");
     assert.equal(rows[0].toName, "Utilities");
     assert.equal(rows[0].kind, "funding");
+
+    // The chosen month wins over the date.
+    const november = await listTransfers(db, seed.householdId, "2026-11-01");
+    assert.deepEqual(
+      november.map((r) => r.id),
+      [late],
+    );
+    assert.equal(november[0].madeOn, "2026-10-31");
+    assert.equal(november[0].budgetMonth, "2026-11-01");
   });
 
   describe("savings debt", () => {
@@ -411,6 +428,7 @@ describe("transfer service", { skip: !url }, () => {
         toAccountId: seed.utilitiesId,
         amount: 70_000,
         madeOn: "2026-10-05",
+        budgetMonth: "2026-10-01",
         kind: "repayment",
       });
       assert.equal(await getSavingsDebt(db, seed.householdId), 110_000);

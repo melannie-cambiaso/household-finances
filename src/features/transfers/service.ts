@@ -89,6 +89,7 @@ export async function createTransfer(
       toAccountId: input.toAccountId,
       amount: input.amount,
       madeOn: input.madeOn,
+      budgetMonth: input.budgetMonth,
       kind: input.kind,
       goalId: input.goalId,
     })
@@ -105,6 +106,7 @@ export async function getTransfer(db: Db, householdId: string, id: string) {
       toAccountId: schema.transfers.toAccountId,
       amount: schema.transfers.amount,
       madeOn: schema.transfers.madeOn,
+      budgetMonth: schema.transfers.budgetMonth,
       kind: schema.transfers.kind,
       goalId: schema.transfers.goalId,
     })
@@ -154,6 +156,7 @@ export async function updateTransfer(
         toAccountId: input.toAccountId,
         amount: input.amount,
         madeOn: input.madeOn,
+        budgetMonth: input.budgetMonth,
         kind: input.kind,
         goalId: input.goalId,
       })
@@ -192,8 +195,9 @@ export async function deleteTransfer(
 }
 
 /**
- * Transfers made during the calendar month that starts on `month` (first day
- * of the month), newest first. Transfers have no budget month: only the date.
+ * The transfers that count toward the month starting on `month` (first day of
+ * the month), newest first. A transfer is listed by the month it belongs to,
+ * not by the day it was paid.
  */
 export async function listTransfers(
   db: Db,
@@ -210,6 +214,7 @@ export async function listTransfers(
       toAccountId: schema.transfers.toAccountId,
       amount: schema.transfers.amount,
       madeOn: schema.transfers.madeOn,
+      budgetMonth: schema.transfers.budgetMonth,
       kind: schema.transfers.kind,
       goalId: schema.transfers.goalId,
       goalName: schema.savingsGoals.name,
@@ -223,8 +228,8 @@ export async function listTransfers(
     .where(
       and(
         eq(schema.transfers.householdId, householdId),
-        gte(schema.transfers.madeOn, month),
-        lt(schema.transfers.madeOn, shiftMonth(month, 1)),
+        gte(schema.transfers.budgetMonth, month),
+        lt(schema.transfers.budgetMonth, shiftMonth(month, 1)),
       ),
     )
     .orderBy(desc(schema.transfers.madeOn), desc(schema.transfers.id));
@@ -301,8 +306,9 @@ export async function getSavingsDebt(
  * What savings did to the month's net, which only follows the money outside
  * savings: what was spent from savings accounts (by budget month) must not
  * lower it, money moved out of savings into any other kind of account raises it,
- * and money moved into savings lowers it (transfers by date, any kind). Moves
- * between two savings accounts, or between two non-savings accounts, change nothing.
+ * and money moved into savings lowers it (transfers by the month they count
+ * toward, any kind). Moves between two savings accounts, or between two
+ * non-savings accounts, change nothing.
  */
 export async function getSavingsNetEffect(
   db: Db,
@@ -344,8 +350,8 @@ export async function getSavingsNetEffect(
           fromIsSavings
             ? and(eq(fromAccount.kind, "savings"), ne(toAccount.kind, "savings"))
             : and(ne(fromAccount.kind, "savings"), eq(toAccount.kind, "savings")),
-          gte(schema.transfers.madeOn, month),
-          lt(schema.transfers.madeOn, shiftMonth(month, 1)),
+          gte(schema.transfers.budgetMonth, month),
+          lt(schema.transfers.budgetMonth, shiftMonth(month, 1)),
         ),
       );
     return Number(row.total);

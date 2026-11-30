@@ -3,7 +3,7 @@
 
 import { UUID_PATTERN } from "../../shared/ids.ts";
 import { parseAmount } from "../../shared/money.ts";
-import { isValidDate } from "../../shared/dates.ts";
+import { isValidDate, isValidMonth } from "../../shared/dates.ts";
 
 export const TRANSFER_KINDS = ["repayment", "funding", "other"] as const;
 export type TransferKind = (typeof TRANSFER_KINDS)[number];
@@ -27,6 +27,11 @@ export type TransferInput = {
   toAccountId: string;
   amount: number;
   madeOn: string;
+  /**
+   * First day of the month the transfer counts toward (YYYY-MM-01). Separate
+   * from `madeOn`, so money paid in one month can belong to another.
+   */
+  budgetMonth: string;
   kind: TransferKind;
   /** Set when the transfer contributes to a savings goal; null otherwise. */
   goalId: string | null;
@@ -64,6 +69,12 @@ export function validateTransferInput(
   const madeOn = raw.madeOn.trim();
   if (!isValidDate(madeOn)) errors.madeOn = "Enter a valid date";
 
+  // The form sends YYYY-MM; the column stores the first day of that month.
+  const budgetMonth = raw.budgetMonth.trim();
+  if (!isValidMonth(budgetMonth)) {
+    errors.budgetMonth = "Choose the month it counts toward";
+  }
+
   const kind = raw.kind.trim();
   if (!isTransferKind(kind)) errors.kind = "Choose a kind";
 
@@ -78,7 +89,15 @@ export function validateTransferInput(
 
   return {
     ok: true,
-    value: { fromAccountId, toAccountId, amount, madeOn, kind, goalId: goalId || null },
+    value: {
+      fromAccountId,
+      toAccountId,
+      amount,
+      madeOn,
+      budgetMonth: `${budgetMonth}-01`,
+      kind,
+      goalId: goalId || null,
+    },
   };
 }
 

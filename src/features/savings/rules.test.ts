@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { firstOfMonth } from "../../shared/dates.ts";
+
 import {
   currentBalance,
   monthStatement,
@@ -80,12 +82,49 @@ function movement(
   amount: number,
   label = "x",
   kind: Movement["kind"] = "expense",
+  month = firstOfMonth(date),
 ): Movement {
-  return { date, amount, label, kind };
+  return { date, amount, label, kind, month };
 }
 
 describe("monthStatement", () => {
   const opening = { amount: 1000, on: "2026-09-30" };
+
+  it("counts a movement in the month it belongs to, not the month of its date", () => {
+    // Paid on 31 October, booked to November: it shows in November and moves
+    // that month's balance, while keeping its real date.
+    const late = movement("2026-10-31", 500, "late", "transfer_in", "2026-11-01");
+
+    const october = monthStatement(opening, [late], "2026-10-01");
+    assert.deepEqual(october.rows, []);
+    assert.equal(october.endBalance, 1000);
+
+    const november = monthStatement(opening, [late], "2026-11-01");
+    assert.equal(november.rows.length, 1);
+    assert.equal(november.rows[0].date, "2026-10-31");
+    assert.equal(november.endBalance, 1500);
+  });
+
+  it("keeps the balance adding up when a booked month interleaves with later days", () => {
+    // A transfer dated the 20th but booked to July, and an expense paid on the
+    // 25th that stays in June. Each month must still add up on its own.
+    const late = movement("2026-06-20", 500, "late", "transfer_in", "2026-07-01");
+    const spent = movement("2026-06-25", -300, "spent");
+    const juneOpening = { amount: 1000, on: "2026-06-01" };
+
+    const june = monthStatement(juneOpening, [late, spent], "2026-06-01");
+    assert.deepEqual(june.rows.map((r) => r.label), ["spent"]);
+    assert.equal(june.endBalance, 700);
+
+    const july = monthStatement(juneOpening, [late, spent], "2026-07-01");
+    assert.deepEqual(july.rows.map((r) => r.label), ["late"]);
+    assert.equal(july.startBalance, june.endBalance);
+    assert.equal(july.endBalance, 1200);
+    assert.equal(
+      july.startBalance! + july.rows.reduce((total, r) => total + r.amount, 0),
+      july.endBalance,
+    );
+  });
 
   it("starts from the opening amount and applies the month's movements", () => {
     const result = monthStatement(

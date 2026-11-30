@@ -66,6 +66,7 @@ describe("savings goals service", { skip: !url }, () => {
       toAccountId: seed.savingsId,
       amount,
       madeOn,
+      budgetMonth: `${madeOn.slice(0, 7)}-01`,
       kind: "other",
       goalId,
     });
@@ -141,6 +142,7 @@ describe("savings goals service", { skip: !url }, () => {
       toAccountId: other.savingsId,
       amount: 999_999,
       madeOn: "2026-11-02",
+      budgetMonth: "2026-11-01",
       kind: "other",
       goalId: created.id,
     });

@@ -117,6 +117,7 @@ describe("account nets service", { skip: !url }, () => {
     toAccountId: string,
     amount: number,
     madeOn: string,
+    budgetMonth = `${madeOn.slice(0, 7)}-01`,
   ) {
     await db.insert(schema.transfers).values({
       householdId: seed.householdId,
@@ -124,6 +125,7 @@ describe("account nets service", { skip: !url }, () => {
       toAccountId,
       amount,
       madeOn,
+      budgetMonth,
       kind: "other",
     });
   }
@@ -209,16 +211,20 @@ describe("account nets service", { skip: !url }, () => {
     assert.equal(november.expenses, 0);
   });
 
-  it("counts transfers by the day they were made, edges included", async () => {
+  it("counts transfers by the month they count toward, not the day they were made", async () => {
     const seed = await seedHousehold("edges");
-    await transfer(seed, seed.salaryId, seed.utilitiesId, 1, "2026-09-30");
-    await transfer(seed, seed.salaryId, seed.utilitiesId, 10, "2026-10-01");
-    await transfer(seed, seed.salaryId, seed.utilitiesId, 100, "2026-10-31");
-    await transfer(seed, seed.salaryId, seed.utilitiesId, 1_000, "2026-11-01");
+    await transfer(seed, seed.salaryId, seed.utilitiesId, 1, "2026-09-30", "2026-09-01");
+    await transfer(seed, seed.salaryId, seed.utilitiesId, 10, "2026-10-01", "2026-10-01");
+    await transfer(seed, seed.salaryId, seed.utilitiesId, 100, "2026-10-31", "2026-10-01");
+    // Paid on the last day of October but booked to November: it belongs there.
+    await transfer(seed, seed.salaryId, seed.utilitiesId, 1_000, "2026-10-31", "2026-11-01");
 
     const nets = await getAccountNets(db, seed.householdId, OCTOBER);
     assert.equal(byName(nets, "Salary").net, -110);
     assert.equal(byName(nets, "Utilities").net, 110);
+
+    const november = await getAccountNets(db, seed.householdId, "2026-11-01");
+    assert.equal(byName(november, "Salary").net, -1_000);
   });
 
   it("ignores the movements of other households", async () => {
