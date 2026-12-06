@@ -185,6 +185,16 @@ function headroomOf(rows: Progress[]): Headroom {
 }
 
 /**
+ * The money left once the overspending has taken its share of the slack. It is
+ * the same number as the total's `remaining`, spelled as the subtraction the
+ * split line shows, so a reader adding up the per-line `left` figures (which
+ * only add up to `available`) can follow where the net total comes from.
+ */
+export function headroomNet(headroom: Headroom): number {
+  return headroom.available - headroom.over;
+}
+
+/**
  * Whether the split is worth showing. With one side at zero the net total above
  * already says the same number, so the line would only repeat it.
  */
