@@ -5,6 +5,7 @@ import {
   barWidth,
   buildProgressReport,
   fridaysInMonth,
+  headroomNet,
   parseBudgetForm,
   perFridayPlanned,
   plannedTotals,
@@ -291,6 +292,38 @@ describe("plannedTotals", () => {
       spending: 0,
       income: 0,
     });
+  });
+});
+
+describe("headroomNet", () => {
+  it("is what is left once the overspending takes its share of the slack", () => {
+    assert.equal(headroomNet({ available: 60_000, over: 50_000 }), 10_000);
+  });
+
+  it("goes negative when the overspending is larger than the slack", () => {
+    assert.equal(headroomNet({ available: 20_000, over: 50_000 }), -30_000);
+  });
+
+  it("is zero when neither side has money", () => {
+    assert.equal(headroomNet({ available: 0, over: 0 }), 0);
+  });
+
+  it("matches the total's remaining for a report that is over the plan", () => {
+    // The header card shows this net next to the total's `left`/`over by`, so
+    // both must be the same number even when the overspending wins.
+    const overPlan = buildProgressReport({
+      items: [
+        { id: "a", name: "A", categoryId: "c", categoryName: "C" },
+        { id: "b", name: "B", categoryId: "c", categoryName: "C" },
+      ],
+      sources: [],
+      plannedByItem: { a: 100_000, b: 100_000 },
+      spentByItem: { a: 40_000, b: 220_000 },
+      plannedBySource: {},
+      receivedBySource: {},
+    });
+    assert.equal(headroomNet(overPlan.expenseHeadroom), -60_000);
+    assert.equal(headroomNet(overPlan.expenseHeadroom), overPlan.expenseTotal.remaining);
   });
 });
 
