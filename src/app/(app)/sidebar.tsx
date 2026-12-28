@@ -19,6 +19,7 @@ const NAV_ITEMS = [
 // Rarely used pages live under one expandable entry to keep the menu short.
 const CONFIG_ITEMS = [
   { href: "/budget", label: "Budget", icon: "📊" },
+  { href: "/budget/progress", label: "Budget progress", icon: "📈" },
   { href: "/categories", label: "Categories", icon: "🏷️" },
 ];
 
@@ -34,6 +35,14 @@ export function Sidebar() {
   // Stays open while one of its pages is showing, so the current page is never hidden.
   const configActive = CONFIG_ITEMS.some((item) => isActive(pathname, item.href));
   const configOpen = configToggled || configActive;
+  // Only the longest matching href is active, so /budget/progress does not
+  // also highlight /budget.
+  const currentHref = [...NAV_ITEMS, ...CONFIG_ITEMS]
+    .filter((item) => isActive(pathname, item.href))
+    .reduce(
+      (best, item) => (best === null || item.href.length > best.length ? item.href : best),
+      null as string | null,
+    );
 
   return (
     <aside className="sticky top-0 z-20 flex max-h-dvh w-full flex-col gap-4 border-b border-line bg-sidebar p-4 md:h-dvh md:w-60 md:shrink-0 md:border-r md:border-b-0">
@@ -74,7 +83,7 @@ export function Sidebar() {
             <NavLink
               key={item.href}
               item={item}
-              active={isActive(pathname, item.href)}
+              active={item.href === currentHref}
               onNavigate={() => setOpen(false)}
             />
           ))}
@@ -102,7 +111,7 @@ export function Sidebar() {
                 <NavLink
                   key={item.href}
                   item={item}
-                  active={isActive(pathname, item.href)}
+                  active={item.href === currentHref}
                   onNavigate={() => setOpen(false)}
                 />
               ))}
