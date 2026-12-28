@@ -3,8 +3,8 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { db } from "@/db";
-import { plannedTotals, type ProgressReport } from "@/features/budget/rules";
-import { getBudgetMonth, getBudgetProgress } from "@/features/budget/service";
+import { plannedTotals } from "@/features/budget/rules";
+import { getBudgetMonth } from "@/features/budget/service";
 import { listItems } from "@/features/catalog/service";
 import { formatClp } from "@/shared/money";
 import { formatMonthLabel, parseMonthParam, shiftMonth, todayIn } from "@/shared/dates";
@@ -13,7 +13,7 @@ import { getAllowedSession } from "@/features/auth/session";
 
 import { confirmBudgetAction, createBudgetAction } from "./actions";
 import { BudgetEditor } from "./budget-editor";
-import { ProgressSection } from "./progress-section";
+import { BudgetTabs } from "./budget-tabs";
 
 const TIME_ZONE = "America/Santiago";
 
@@ -54,11 +54,10 @@ async function BudgetContent({ searchParams }: { searchParams: SearchParams }) {
     today,
   );
 
-  const [items, sources, budget, report] = await Promise.all([
+  const [items, sources, budget] = await Promise.all([
     listItems(db, householdId),
     listIncomeSources(db, householdId),
     getBudgetMonth(db, householdId, month),
-    getBudgetProgress(db, householdId, month),
   ]);
 
   // Planned amounts keyed by the editor's field names.
@@ -97,6 +96,7 @@ async function BudgetContent({ searchParams }: { searchParams: SearchParams }) {
       </header>
 
       <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 p-8">
+        <BudgetTabs month={month} current="plan" />
         {items.length === 0 && sources.length === 0 ? (
           <p className="rounded-card border border-line bg-surface p-6 text-muted">
             There are no items or income sources yet. Run{" "}
@@ -128,7 +128,6 @@ async function BudgetContent({ searchParams }: { searchParams: SearchParams }) {
               </span>{" "}
               You can change it freely until you confirm it.
             </p>
-            <ProgressSection report={report} />
             <BudgetEditor
               month={month}
               items={items}
@@ -155,7 +154,6 @@ async function BudgetContent({ searchParams }: { searchParams: SearchParams }) {
           </>
         ) : (
           <ConfirmedBudget
-            report={report}
             planned={planned}
             items={items}
             sources={sources}
@@ -168,13 +166,11 @@ async function BudgetContent({ searchParams }: { searchParams: SearchParams }) {
 }
 
 function ConfirmedBudget({
-  report,
   planned,
   items,
   sources,
   confirmedAt,
 }: {
-  report: ProgressReport;
   planned: Record<string, string>;
   items: { id: string; name: string; categoryName: string }[];
   sources: { id: string; name: string }[];
@@ -193,8 +189,6 @@ function ConfirmedBudget({
         This budget is locked
         {confirmedAt && ` since ${confirmedAt.toISOString().slice(0, 10)}`}.
       </p>
-
-      <ProgressSection report={report} />
 
       <section className="rounded-card border border-line bg-surface p-6">
         <h2 className="mb-4 flex flex-wrap items-baseline justify-between gap-2 text-xl">
